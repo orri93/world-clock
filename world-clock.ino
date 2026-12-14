@@ -5,6 +5,10 @@
 #define SUPPORT_ROTARY_ENCODER
 #define SUPPORT_WEB_INTERFACE
 
+// Optional startup LED self-test: green flashes first, then red.
+// Comment out to disable in future builds.
+#define ENABLE_STARTUP_LED_SELF_TEST
+
 #if defined(SUPPORT_DS3231) && defined(SUPPORT_DS3232)
 #error "Only one of SUPPORT_DS3231 or SUPPORT_DS3232 may be defined"
 #endif
@@ -208,6 +212,7 @@ static void initialize_sntp_if_needed();
 
 static void start_alarm_playback();
 static void check_alarm_trigger();
+static void run_startup_led_self_test();
 
 static bool is_rtc_available = false;
 static bool is_sntp_initialized = false;
@@ -236,6 +241,7 @@ void setup() {
 #endif
 
   status_led_begin(PIN_STATUS_LED, PIN_ERROR_LED);
+  run_startup_led_self_test();
 
   audio_initialize(PIN_DAC_AUDIO);
   audio_set_sound(alarmSound);
@@ -247,9 +253,27 @@ void setup() {
 
   /* Initialize the RTC */
 #ifdef RTC_SUPPORT
+  #ifdef SERIAL_BAUD
+  #ifdef SUPPORT_DS3232
+    serial_debug_rtc_init_begin("DS3232");
+  #elif defined(SUPPORT_DS3231)
+    serial_debug_rtc_init_begin("DS3231");
+  #else
+    serial_debug_rtc_init_begin("RTC");
+  #endif
+  #endif
   rtc.begin();
-  if(rtc.isConnected()) {
-    if (!rtc.isRunning()) {
+    const bool rtcConnected = rtc.isConnected();
+    bool rtcRunning = false;
+    if (rtcConnected) {
+      rtcRunning = rtc.isRunning();
+    }
+  #ifdef SERIAL_BAUD
+    serial_debug_rtc_probe_result(rtcConnected, rtcRunning);
+  #endif
+
+    if (rtcConnected) {
+      if (!rtcRunning) {
 #ifdef SERIAL_BAUD
       serial_debug_rtc_not_running();
 #endif
@@ -258,6 +282,9 @@ void setup() {
     is_rtc_available = true;
     currentTime.epochUtc = rtc.getEpoch();
     currentTime.isAvailable = true;
+  #ifdef SERIAL_BAUD
+      serial_debug_rtc_epoch_read(currentTime.epochUtc);
+  #endif
   } else {
     hardware_problem_detected = true;
 #ifdef SERIAL_BAUD
@@ -334,6 +361,35 @@ void setup() {
 #endif
 #endif
 
+}
+
+static void run_startup_led_self_test() {
+#ifdef ENABLE_STARTUP_LED_SELF_TEST
+  constexpr uint8_t LED_TEST_FLASH_COUNT = 3;
+  constexpr uint8_t LED_TEST_DUTY = 220;
+  constexpr unsigned long LED_TEST_ON_MS = 140;
+  constexpr unsigned long LED_TEST_OFF_MS = 140;
+
+  for (uint8_t i = 0; i < LED_TEST_FLASH_COUNT; ++i) {
+    ledcWrite(PIN_STATUS_LED, LED_TEST_DUTY);
+    ledcWrite(PIN_ERROR_LED, 0);
+    delay(LED_TEST_ON_MS);
+    ledcWrite(PIN_STATUS_LED, 0);
+    delay(LED_TEST_OFF_MS);
+  }
+
+  for (uint8_t i = 0; i < LED_TEST_FLASH_COUNT; ++i) {
+    ledcWrite(PIN_STATUS_LED, 0);
+    ledcWrite(PIN_ERROR_LED, LED_TEST_DUTY);
+    delay(LED_TEST_ON_MS);
+    ledcWrite(PIN_ERROR_LED, 0);
+    delay(LED_TEST_OFF_MS);
+  }
+
+  // Leave both channels off; normal status animation takes over in loop().
+  ledcWrite(PIN_STATUS_LED, 0);
+  ledcWrite(PIN_ERROR_LED, 0);
+#endif
 }
 
 /* Main loop, called repeatedly by the Arduino runtime.
@@ -606,6 +662,9 @@ static void configure_ds3232_alarm() {
   rtc.clearAlarm1();
   rtc.setAlarm1(alarmHour, alarmMinute, 0);
   rtc.enableAlarm1();
+#ifdef SERIAL_BAUD
+  serial_debug_rtc_alarm_int_configured(PIN_RTC_ALARM_INT, alarmHour, alarmMinute);
+#endif
 }
 #endif
 

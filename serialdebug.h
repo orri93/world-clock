@@ -18,8 +18,12 @@ void serial_debug_sntp_initializing(const char* server1, const char* server2, ui
 void serial_debug_sntp_waiting_for_wifi();
 void serial_debug_webinterface_started(uint16_t port);
 
+void serial_debug_rtc_init_begin(const char* rtcType);
+void serial_debug_rtc_probe_result(bool connected, bool running);
 void serial_debug_rtc_not_connected();
 void serial_debug_rtc_not_running();
+void serial_debug_rtc_epoch_read(uint32_t epoch);
+void serial_debug_rtc_alarm_int_configured(uint8_t pin, uint8_t hour, uint8_t minute);
 
 void serial_debug_time_synced(const ClockTime& time);
 

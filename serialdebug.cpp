@@ -98,6 +98,21 @@ void serial_debug_webinterface_started(uint16_t port) {
   Serial.println(".");
 }
 
+void serial_debug_rtc_init_begin(const char* rtcType) {
+  printPrefix("[INFO]");
+  Serial.print("Initializing RTC (");
+  Serial.print(rtcType);
+  Serial.println(") over I2C.");
+}
+
+void serial_debug_rtc_probe_result(bool connected, bool running) {
+  printPrefix("[INFO]");
+  Serial.print("RTC probe: connected=");
+  Serial.print(connected ? "yes" : "no");
+  Serial.print(", oscillator_running=");
+  Serial.println(running ? "yes" : "no");
+}
+
 void serial_debug_rtc_not_connected() {
   printPrefix("[WARN]");
   Serial.println("RTC not detected on I2C bus.");
@@ -106,6 +121,24 @@ void serial_debug_rtc_not_connected() {
 void serial_debug_rtc_not_running() {
   printPrefix("[WARN]");
   Serial.println("RTC oscillator stopped; starting clock.");
+}
+
+void serial_debug_rtc_epoch_read(uint32_t epoch) {
+  printPrefix("[INFO]");
+  Serial.print("RTC epoch read at startup=");
+  Serial.println(epoch);
+}
+
+void serial_debug_rtc_alarm_int_configured(uint8_t pin, uint8_t hour, uint8_t minute) {
+  printPrefix("[INFO]");
+  Serial.print("RTC alarm configured (INT pin GPIO ");
+  Serial.print(pin);
+  Serial.print(") for ");
+  if (hour < 10) Serial.print("0");
+  Serial.print(hour);
+  Serial.print(":");
+  if (minute < 10) Serial.print("0");
+  Serial.println(minute);
 }
 
 void serial_debug_time_synced(const ClockTime& time) {
